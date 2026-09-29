@@ -166,11 +166,16 @@ class AppCache:
       return False
 
   def get_bool_safe(self, key, default=False):
-    """Safely get a boolean param with default."""
+    """Boolean param, or `default` when the key is unset or unreadable.
+    Params.get_bool() returns False for an unset key, which would make a
+    True default unreachable, so the raw read decides."""
     try:
-      return self.params.get_bool(key)
+      raw = self.params.get(key)
     except Exception:
       return default
+    if raw is None:
+      return default
+    return self.params.get_bool(key)
 
   def invalidate(self):
     """Invalidate all caches."""

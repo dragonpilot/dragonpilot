@@ -312,6 +312,21 @@ def reset_accel_eq_habit_api(request):
   return json_response({'count': 0})
 
 
+def cached_progress(meta, cache_dir):
+  """(chunks, bytes) of the metafile's chunks present in cache_dir at exactly the
+  size it asks for: a partial .part or a leftover from a superseded model must not
+  read as progress. Pure, so the counting is tested without a server."""
+  have_chunks, have_bytes = 0, 0
+  for c in meta.get('chunks', []):
+    try:
+      if os.path.getsize(os.path.join(cache_dir, c['name'])) == c['size']:
+        have_chunks += 1
+        have_bytes += c['size']
+    except OSError:
+      continue  # this chunk is absent; the ones after it may not be
+  return have_chunks, have_bytes
+
+
 def _chestnut_detail(cache):
   """Last-known status text. The param belongs to the chestnut feature, so a tree
   with the metafile but not that param must degrade rather than 500."""
@@ -337,20 +352,8 @@ def get_chestnut_info_api(request):
   with open(CHESTNUT_METAFILE) as f:
     meta = json.load(f)
 
-  chunks = meta.get('chunks', [])
-  want = {c['name']: c['size'] for c in chunks}
+  have_chunks, have_bytes = cached_progress(meta, CHESTNUT_CACHE_DIR)
   manifest = os.path.join(CHESTNUT_CACHE_DIR, meta['manifest'])
-
-  # Count only chunks the metafile asks for, at the size it asks for: a partial
-  # .part or a leftover from a superseded model must not read as progress.
-  have_bytes, have_chunks = 0, 0
-  try:
-    for name, size in want.items():
-      if os.path.getsize(os.path.join(CHESTNUT_CACHE_DIR, name)) == size:
-        have_bytes += size
-        have_chunks += 1
-  except OSError:
-    pass
 
   try:
     present = bool(chestnut_present()) if chestnut_present else False
@@ -363,7 +366,7 @@ def get_chestnut_info_api(request):
     'detail': _chestnut_detail(cache),
     'enabled': cache.get_bool_safe('dp_dev_chestnut_model_dl', True),
     'chunksDone': have_chunks,
-    'chunksTotal': len(chunks),
+    'chunksTotal': len(meta.get('chunks', [])),
     'bytesDone': have_bytes,
     'bytesTotal': meta.get('total_size', 0),
     'commit': (meta.get('source') or {}).get('commit', ''),
