@@ -24,8 +24,8 @@
 The stream is one-way (server -> browser), so it's SSE, not a WebSocket. This
 one thread polls the dashyState SubMaster and stores the latest frame in shared
 app state; each SSE connection (its own request thread, see http.py) streams
-that buffer to its client. stream_latest is written before stream_seq is
-bumped, so a reader that sees a new seq is guaranteed the matching frame."""
+that buffer to its client. Both fields are written under stream_cond, and the
+readers wait on it, so nobody polls and a reader never sees a torn frame."""
 
 import time
 
@@ -46,12 +46,16 @@ def _publisher_loop(app_state, stop_event):
 
   while not stop_event.is_set():
     try:
-      sm.update(0)
+      # Block on the socket rather than poll: dashyd publishes at 1Hz offroad, and
+      # a 100Hz poll loop is measurable on a comma three. 100ms bounds the wait so
+      # stop_event is still honoured.
+      sm.update(100)
       if sm.updated['dashyState']:
         json_data = sm['dashyState'].json
-        app_state['stream_latest'] = json_data.encode() if isinstance(json_data, str) else json_data
-        app_state['stream_seq'] += 1
-      time.sleep(0.01)
+        with app_state['stream_cond']:
+          app_state['stream_latest'] = json_data.encode() if isinstance(json_data, str) else json_data
+          app_state['stream_seq'] += 1
+          app_state['stream_cond'].notify_all()
     except Exception as e:
       # Don't let a transient error tear down the loop silently.
       logger.exception(f"Publisher loop error: {e}")

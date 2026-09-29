@@ -52,10 +52,10 @@ def main():
   logging.basicConfig(level=logging.DEBUG if args.debug else logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
   # Shared state for request threads + the publisher: the AppCache and the
-  # latest telemetry frame. stream_latest is set before stream_seq is bumped.
+  # latest telemetry frame, guarded by stream_cond (see stream.py).
   cache = AppCache(car_brand=args.car_brand,
                    openpilot_longitudinal_control=args.openpilot_longitudinal_control)
-  app_state = {'cache': cache, 'stream_latest': None, 'stream_seq': 0}
+  app_state = {'cache': cache, 'stream_latest': None, 'stream_seq': 0, 'stream_cond': threading.Condition()}
   stop_event = threading.Event()
 
   publisher = threading.Thread(
