@@ -120,3 +120,17 @@ class TestDashyUnits(OpenpilotTestCase):
       f.write("# dp_accel_log v2\n10.000,1.500\n12.000,1.200\n")
     assert _read_accel_log(p) == [(10.0, 1.5), (12.0, 1.2)]
     os.remove(p)
+
+
+class TestChestnutProgress(OpenpilotTestCase):
+  def test_counts_past_a_missing_chunk(self, tmp_path):  # noqa: F811
+    from dragonpilot.dashy.dashy_server.handlers import cached_progress
+    meta = {'chunks': [{'name': f'c{i}', 'size': 4} for i in range(4)]}
+    for i in (0, 2, 3):
+      (tmp_path / f'c{i}').write_bytes(b'abcd')
+    (tmp_path / 'c3').write_bytes(b'ab')  # wrong size: a .part must not count
+    assert cached_progress(meta, str(tmp_path)) == (2, 8)
+
+  def test_empty_cache(self, tmp_path):  # noqa: F811
+    from dragonpilot.dashy.dashy_server.handlers import cached_progress
+    assert cached_progress({'chunks': [{'name': 'x', 'size': 1}]}, str(tmp_path)) == (0, 0)

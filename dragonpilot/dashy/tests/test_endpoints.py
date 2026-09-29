@@ -130,3 +130,43 @@ class TestDashyEndpoints(OpenpilotTestCase):
     except Exception:
       self.skipTest("web/dist not built")
     assert "no-cache" in r.headers.get("Cache-Control", "") or "no-store" in r.headers.get("Cache-Control", "")
+
+  # --- cross-site POST guard ---
+  # The server is unauthenticated on the LAN; a page in the phone's browser must
+  # not be able to install SSH keys or reboot the device by POSTing here.
+  def _post_raw(self, server, path, body, headers):
+    import urllib.error
+    import urllib.request
+    req = urllib.request.Request(server.base_url + path, data=body, headers=headers, method="POST")
+    try:
+      return urllib.request.urlopen(req, timeout=5).status
+    except urllib.error.HTTPError as e:
+      return e.code
+
+  def test_text_plain_post_is_refused(self, server):  # noqa: F811
+    # text/plain is a CORS "simple request": no preflight, so it must be refused outright.
+    s = self._post_raw(server, "/api/settings/params/dp_dev_dashy", b'{"value": false}', {"Content-Type": "text/plain"})
+    assert s == 403
+    assert server.get_json("/api/init")["dp_dev_dashy"] is True
+
+  def test_foreign_origin_post_is_refused(self, server):  # noqa: F811
+    h = {"Content-Type": "application/json", "Origin": "http://evil.example"}
+    assert self._post_raw(server, "/api/settings/params/dp_dev_dashy", b'{"value": false}', h) == 403
+
+  def test_same_origin_post_is_accepted(self, server):  # noqa: F811
+    h = {"Content-Type": "application/json", "Origin": server.base_url}
+    assert self._post_raw(server, "/api/settings/params/dp_dev_dashy", b'{"value": true}', h) == 200
+
+  def test_oversized_body_is_413(self, server):  # noqa: F811
+    h = {"Content-Type": "application/json", "Content-Length": str(2 << 20)}
+    assert self._post_raw(server, "/api/settings/params/dp_dev_dashy", b'{}', h) == 413
+
+  def test_bool_param_rejects_strings(self, server):  # noqa: F811
+    status, body = server.post_json("/api/settings/params/dp_dev_dashy", {"value": "false"})
+    assert status == 400, body
+    assert server.get_json("/api/init")["dp_dev_dashy"] is True
+
+  def test_head_matches_get(self, server):  # noqa: F811
+    import urllib.request
+    r = urllib.request.urlopen(urllib.request.Request(server.base_url + "/api/init", method="HEAD"), timeout=5)
+    assert r.status == 200 and r.read() == b""
