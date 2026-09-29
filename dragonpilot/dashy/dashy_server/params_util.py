@@ -179,7 +179,10 @@ def _save_param(params, key, value):
     param_type = params.get_type(key)
 
     if param_type == 1:  # BOOL
-      params.put_bool(key, bool(value))
+      # bool("false") is True; only accept what the UI actually sends.
+      if not isinstance(value, bool):
+        raise ValueError(f"expected a JSON boolean, got {value!r}")
+      params.put_bool(key, value)
     elif param_type == 2:  # INT
       params.put(key, int(value))
     elif param_type == 3:  # FLOAT

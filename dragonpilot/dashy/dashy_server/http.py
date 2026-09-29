@@ -31,7 +31,6 @@ import json
 import mimetypes
 import os
 import re
-import time
 from functools import wraps
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlparse
@@ -89,6 +88,8 @@ class Request:
     length = int(self._handler.headers.get('Content-Length', 0) or 0)
     if length <= 0:
       return {}
+    if length > MAX_BODY_BYTES:
+      raise HTTPError(413, 'Request body too large')
     raw = self._handler.rfile.read(length)
     return json.loads(raw.decode('utf-8'))
 
@@ -128,7 +129,9 @@ def route_regex(path):
 
 
 _NO_CACHE_SUFFIXES = ('.html', '.js', '.css')
-_STREAM_IDLE_PING = 750  # ~15s at the 20ms idle poll: comment ping keeps the SSE alive
+MAX_BODY_BYTES = 1 << 20  # settings bodies are bytes, not megabytes; bounds rfile.read()
+SSE_WRITE_TIMEOUT_S = 10  # a phone that backgrounds mid-write must not pin its thread forever
+_STREAM_IDLE_PING_S = 15  # comment ping keeps an idle SSE alive through proxies
 
 
 class DashyRequestHandler(BaseHTTPRequestHandler):
@@ -147,6 +150,19 @@ class DashyRequestHandler(BaseHTTPRequestHandler):
   def do_POST(self):
     self._dispatch('POST')
 
+  def do_HEAD(self):
+    self._dispatch('GET')  # writers already skip the body when self.command == 'HEAD'
+
+  def _same_origin_json(self):
+    ctype = (self.headers.get('Content-Type') or '').split(';', 1)[0].strip().lower()
+    if ctype != 'application/json':
+      return False
+    origin = self.headers.get('Origin')
+    if origin is None:
+      return True  # non-browser client (curl, tests); the browser always sends it on POST
+    host = (self.headers.get('Host') or '').lower()
+    return urlparse(origin).netloc.lower() == host
+
   # --- dispatch ---
   def _dispatch(self, method):
     parsed = urlparse(self.path)
@@ -155,6 +171,15 @@ class DashyRequestHandler(BaseHTTPRequestHandler):
 
     if method == 'GET' and path == '/api/stream':
       self._serve_sse()
+      return
+
+    # The server is unauthenticated on the LAN, so a page open in the phone's
+    # browser could POST here cross-site. A text/plain body is a "simple" request
+    # that skips the CORS preflight; requiring JSON forces the preflight, which
+    # then fails because we never answer OPTIONS. The Origin check covers the
+    # same-scheme case and DNS rebinding (Origin names the attacker's host).
+    if method == 'POST' and not self._same_origin_json():
+      self._send_error(403, 'Cross-origin or non-JSON request')
       return
 
     for m, rx, fn in self.server.routes:
@@ -292,6 +317,7 @@ class DashyRequestHandler(BaseHTTPRequestHandler):
     this connection's own thread (ThreadingHTTPServer), looping until the
     client drops or the server shuts down."""
     app = self.server.app_state
+    self.request.settimeout(SSE_WRITE_TIMEOUT_S)
     self.send_response(200)
     self.send_header('Content-Type', 'text/event-stream')
     self.send_header('Cache-Control', 'no-cache')
@@ -299,22 +325,22 @@ class DashyRequestHandler(BaseHTTPRequestHandler):
     self.send_header('Connection', 'keep-alive')
     self.end_headers()
     logger.info("SSE client connected")
-    last, idle = -1, 0
+    last = -1
+    cond = app['stream_cond']
     try:
       while not self.server.stop_event.is_set():
-        seq = app['stream_seq']
-        if seq != last and app['stream_latest'] is not None:
+        with cond:
+          # Sleep until the publisher bumps the seq; the timeout is the keepalive
+          # cadence, so an idle stream still sends a comment ping.
+          if app['stream_seq'] == last:
+            cond.wait(_STREAM_IDLE_PING_S)
+          seq, frame = app['stream_seq'], app['stream_latest']
+        if seq != last and frame is not None:
           last = seq
-          self.wfile.write(b"data: " + app['stream_latest'] + b"\n\n")
-          self.wfile.flush()
-          idle = 0
+          self.wfile.write(b"data: " + frame + b"\n\n")
         else:
-          idle += 1
-          if idle >= _STREAM_IDLE_PING:
-            self.wfile.write(b": ping\n\n")
-            self.wfile.flush()
-            idle = 0
-          time.sleep(0.02)
+          self.wfile.write(b": ping\n\n")
+        self.wfile.flush()
     except (BrokenPipeError, ConnectionResetError, OSError):
       pass
     except Exception as e:
