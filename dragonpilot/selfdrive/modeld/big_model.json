@@ -1,0 +1,281 @@
+{
+  "model": "big_driving_tinygrad.pkl",
+  "manifest": "big_driving_tinygrad.pkl.chunkmanifest",
+  "chunks": [
+    {
+      "name": "big_driving_tinygrad.pkl.chunk01of45",
+      "size": 47185920,
+      "git_sha": "a076a8da9924df52e6755c80687a15e6202c36f3",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk01of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk02of45",
+      "size": 47185920,
+      "git_sha": "bffa434b1d746b6733b11004936f785c23801f51",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk02of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk03of45",
+      "size": 47185920,
+      "git_sha": "a5a1ecf70c64fd4700fd727a6f1137b970b4b866",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk03of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk04of45",
+      "size": 47185920,
+      "git_sha": "2c1abd209fe4cf8e12342ce1d5fe67e0990c5169",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk04of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk05of45",
+      "size": 47185920,
+      "git_sha": "704d96d6bfe14cb2393e8fdb6434ea7335bb9af4",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk05of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk06of45",
+      "size": 47185920,
+      "git_sha": "d4c0d528bb53593eb86b9d97b29c2956d90cd7c6",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk06of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk07of45",
+      "size": 47185920,
+      "git_sha": "00c8283568859d27878a494c4855ca8963813744",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk07of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk08of45",
+      "size": 47185920,
+      "git_sha": "33a34d765183c100750e3d25d370e6d5c7dc5df0",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk08of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk09of45",
+      "size": 47185920,
+      "git_sha": "5e877df70ef866341c0ca6c29b3dab2471c3c7be",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk09of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk10of45",
+      "size": 47185920,
+      "git_sha": "d9d4af45f2b7b2ad3a6c95eecb574888856adfd7",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk10of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk11of45",
+      "size": 47185920,
+      "git_sha": "53b25074d894299794c72e30c8b49435f62fc421",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk11of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk12of45",
+      "size": 47185920,
+      "git_sha": "8f31de1fbf71c5b05eca24e69b3e590e2a43ebb5",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk12of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk13of45",
+      "size": 47185920,
+      "git_sha": "22fff827f0d04dc05ba9aa987b60c03c218b3cbc",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk13of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk14of45",
+      "size": 47185920,
+      "git_sha": "9732b565d3e654df093a3d652e98179bb8f87c59",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk14of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk15of45",
+      "size": 47185920,
+      "git_sha": "e931df68f19d3946139998b768a2a49fc4fe8d3f",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk15of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk16of45",
+      "size": 47185920,
+      "git_sha": "53e67fb44cd033b2640ef01865c026f9d2887a93",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk16of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk17of45",
+      "size": 47185920,
+      "git_sha": "32f2df684c54dbf0c087ef407f8e0cace4e5d451",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk17of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk18of45",
+      "size": 47185920,
+      "git_sha": "5606b35a49fbe4257a1e007a4671969aa6e65c64",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk18of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk19of45",
+      "size": 47185920,
+      "git_sha": "66b350cb3bde1018ebdb7e13932c3f35e330d895",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk19of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk20of45",
+      "size": 47185920,
+      "git_sha": "b68dc194d4f3925872541499536bbe17dc118d6e",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk20of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk21of45",
+      "size": 47185920,
+      "git_sha": "e7e75076f5d75ec2335755c4d056472846b478d5",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk21of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk22of45",
+      "size": 47185920,
+      "git_sha": "54cbdd1ec2097fb6c106c523d55856eb413d8bed",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk22of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk23of45",
+      "size": 47185920,
+      "git_sha": "0942b6f8b73976e257f4077083adfef83bc52a64",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk23of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk24of45",
+      "size": 47185920,
+      "git_sha": "376940e535874ff1faf07afebf5e9c1b5e7436cd",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk24of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk25of45",
+      "size": 47185920,
+      "git_sha": "ce8567198a1b1f7908a65bc16d5e2b8e9eaf08d6",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk25of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk26of45",
+      "size": 47185920,
+      "git_sha": "9e307912af4abb6652988f6cd61aa9f7d1af81fe",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk26of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk27of45",
+      "size": 47185920,
+      "git_sha": "6f9b3cbfed28790abcdda5ad73852a5346775310",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk27of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk28of45",
+      "size": 47185920,
+      "git_sha": "6d9000b73f716a71569801ac7b7eb522fd9eecaf",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk28of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk29of45",
+      "size": 47185920,
+      "git_sha": "8406f674b521ee05c47d3ba4f14aebdefa7d5d15",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk29of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk30of45",
+      "size": 47185920,
+      "git_sha": "d546280ca1ec402a8d3cad8fab5868af7db45d01",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk30of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk31of45",
+      "size": 47185920,
+      "git_sha": "8a6c268d00b0999f8959a96764a1d59049075a8c",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk31of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk32of45",
+      "size": 47185920,
+      "git_sha": "0e667f6bbc3ad807639a625ab082fcf6ff753803",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk32of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk33of45",
+      "size": 47185920,
+      "git_sha": "e335bfdb2705aef4d6e1790da1499fde52a56fd7",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk33of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk34of45",
+      "size": 47185920,
+      "git_sha": "f03457219d34eaab2b6e1ea3f74972858866a9c6",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk34of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk35of45",
+      "size": 47185920,
+      "git_sha": "33d156e4cb99ebf394b8c9206c223859fa0e7ffe",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk35of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk36of45",
+      "size": 47185920,
+      "git_sha": "e6d72ba54330c82ed693d69f9a457b05a9307a38",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk36of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk37of45",
+      "size": 47185920,
+      "git_sha": "115fb4811e7c064377ab4938c875fdfc6d0168f7",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk37of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk38of45",
+      "size": 31046861,
+      "git_sha": "7acc996218d69a39fb9120772ecabcb3d7b823f2",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk38of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk39of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk39of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk40of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk40of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk41of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk41of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk42of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk42of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk43of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk43of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk44of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk44of45"
+    },
+    {
+      "name": "big_driving_tinygrad.pkl.chunk45of45",
+      "size": 0,
+      "git_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/dragonpilot/dragonpilot/473eba53f280743d09c5bebc2d0613ea46883e02/openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl.chunk45of45"
+    }
+  ],
+  "total_size": 1776925901,
+  "source": {
+    "repo": "dragonpilot/dragonpilot",
+    "commit": "473eba53f280743d09c5bebc2d0613ea46883e02"
+  }
+}

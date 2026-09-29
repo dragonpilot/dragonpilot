@@ -18,7 +18,7 @@
     "_comment": "Set extra field to the failed reason."
   },
   "Offroad_ChestnutBranch": {
-    "text": "Chestnut detected! Switch to the release-chestnut branch to use chestnut-class models.",
+    "text": "Chestnut detected. The eGPU model has not been downloaded yet - it downloads automatically while parked on an unmetered connection.",
     "severity": 0
   },
   "Offroad_UnregisteredHardware": {

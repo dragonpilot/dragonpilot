@@ -10,6 +10,7 @@ from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import Ratekeeper
 from openpilot.common.utils import retry
 from openpilot.common.swaglog import cloudlog
+from openpilot.common.params import Params
 
 from openpilot.system import micd
 from openpilot.common.hardware import HARDWARE
@@ -28,6 +29,8 @@ DB_SCALE = 30 # AMBIENT_DB + DB_SCALE is where MAX_VOLUME is applied
 VOLUME_BASE = 20
 if HARDWARE.get_device_type() == "tizi":
   AMBIENT_DB = 30
+# rick - for c3
+if HARDWARE.get_device_type() in ("tizi", "tici"):
   VOLUME_BASE = 10
 
 AudibleAlert = log.SelfdriveState.AudibleAlert
@@ -49,6 +52,26 @@ sound_list: dict[int, tuple[str, int | None, float]] = {
   AudibleAlert.warningImmediate: ("dm_critical.wav", None, MAX_VOLUME),
 }
 
+# dp - ALKA: chime on the ALKA active/inactive edge without touching the upstream
+# AudibleAlert enum (which would break comma's log parsing). Synthetic negative
+# keys can't collide with AudibleAlert (>= 0); files load from the dp assets dir.
+DP_ALKA_ENABLED = -1
+DP_ALKA_DISABLED = -2
+DP_SOUND_LIST: dict[int, tuple[str, int | None, float]] = {
+  DP_ALKA_ENABLED: ("autosteer_enabled.wav", 1, MAX_VOLUME),
+  DP_ALKA_DISABLED: ("autosteer_disabled.wav", 1, MAX_VOLUME),
+}
+DP_SOUNDS_DIR = BASEDIR + "/dragonpilot/selfdrive/assets/sounds/"
+
+
+def dp_sound_entry(alert):
+  """dp - ALKA: (filename, play_count, volume) for a real AudibleAlert or a DP chime.
+
+  DP chimes live in DP_SOUND_LIST under synthetic negative keys, so any lookup keyed on
+  current_alert must consult both dicts - a bare sound_list[...] raises KeyError: -1 the
+  moment a chime is the current sound."""
+  return sound_list.get(alert) or DP_SOUND_LIST[alert]
+
 def check_selfdrive_timeout_alert(sm):
   ss_missing = time.monotonic() - sm.recv_time['selfdriveState']
 
@@ -66,6 +89,7 @@ class Soundd:
     self.current_alert = AudibleAlert.none
     self.current_volume = MIN_VOLUME
     self.current_sound_frame = 0
+    self.last_announced_alka = False  # dp - ALKA: last state we chimed for
 
     self.ramp_start_volume = MIN_VOLUME
     self.ramp_start_time = 0.
@@ -74,6 +98,11 @@ class Soundd:
     self.pending_stop = False
 
     self.spl_filter_weighted = FirstOrderFilter(0, 2.5, FILTER_DT, initialized=False)
+
+    try:
+      self._dp_dev_audible_alert_mode = int(Params().get("dp_dev_audible_alert_mode"))
+    except:
+      self._dp_dev_audible_alert_mode = 0
 
   def load_sounds(self):
     self.loaded_sounds: dict[int, np.ndarray] = {}
@@ -90,12 +119,23 @@ class Soundd:
         length = wavefile.getnframes()
         self.loaded_sounds[sound] = np.frombuffer(wavefile.readframes(length), dtype=np.int16).astype(np.float32) / (2**16/2)
 
+    # dp - ALKA: load extra sounds from the dragonpilot assets dir
+    for sound in DP_SOUND_LIST:
+      filename = DP_SOUND_LIST[sound][0]
+      with wave.open(DP_SOUNDS_DIR + filename, 'r') as wavefile:
+        assert wavefile.getnchannels() == 1
+        assert wavefile.getsampwidth() == 2
+        assert wavefile.getframerate() == SAMPLE_RATE
+
+        length = wavefile.getnframes()
+        self.loaded_sounds[sound] = np.frombuffer(wavefile.readframes(length), dtype=np.int16).astype(np.float32) / (2**16/2)
+
   def get_sound_data(self, frames): # get "frames" worth of data from the current alert sound, looping when required
 
     ret = np.zeros(frames, dtype=np.float32)
 
     if self.current_alert != AudibleAlert.none:
-      num_loops = sound_list[self.current_alert][1]
+      num_loops = dp_sound_entry(self.current_alert)[1]
       sound_data = self.loaded_sounds[self.current_alert]
       written_frames = 0
 
@@ -115,6 +155,10 @@ class Soundd:
           self.pending_stop = False
           break
 
+      # dp - set vol to 0 instead
+      if self._dp_dev_audible_alert_mode == 2 or (self._dp_dev_audible_alert_mode == 1 and self.current_alert in [AudibleAlert.engage, AudibleAlert.disengage]):
+        self.current_volume = 0
+
     return ret * self.current_volume
 
   def callback(self, data_out: np.ndarray, frames: int, time, status) -> None:
@@ -125,7 +169,7 @@ class Soundd:
   def update_alert(self, new_alert):
     current_alert_played_once = self.current_alert == AudibleAlert.none or self.current_sound_frame >= len(self.loaded_sounds[self.current_alert])
     # let looping sounds finish the current loop instead of cutting off mid tone
-    if new_alert == AudibleAlert.none and self.current_alert != AudibleAlert.none and sound_list[self.current_alert][1] is None:
+    if new_alert == AudibleAlert.none and self.current_alert != AudibleAlert.none and dp_sound_entry(self.current_alert)[1] is None:
       if current_alert_played_once:
         self.pending_stop = True
       else:
@@ -151,6 +195,19 @@ class Soundd:
       self.update_alert(AudibleAlert.none)
       self.selfdrive_timeout_alert = False
 
+  def update_alka_sound(self, sm):
+    # dp - ALKA: chime when the ALKA state differs from what we last announced.
+    # A real AudibleAlert (> 0) keeps priority: while one sounds, we defer rather
+    # than drop — last_announced isn't updated, so the chime fires once the
+    # channel frees (none == 0, or a DP chime < 0). It chimes for the CURRENT
+    # state, so a deferred chime is never stale, and a net no-op flip stays quiet.
+    # dp - ALKA: armed, not active. active also folds in speed/gear/door gating, so
+    # chiming on it played the pair at every stop light below dp_lat_alka_min_speed.
+    alka_active = bool(sm['controlsStateExt'].alkaArmed)
+    if alka_active != self.last_announced_alka and self.current_alert <= AudibleAlert.none:
+      self.update_alert(DP_ALKA_ENABLED if alka_active else DP_ALKA_DISABLED)
+      self.last_announced_alka = alka_active
+
   def calculate_volume(self, weighted_db):
     volume = ((weighted_db - AMBIENT_DB) / DB_SCALE) * (MAX_VOLUME - MIN_VOLUME) + MIN_VOLUME
     return math.pow(VOLUME_BASE, (np.clip(volume, MIN_VOLUME, MAX_VOLUME) - 1))
@@ -167,7 +224,7 @@ class Soundd:
     import sounddevice as sd
     micd.patch_sounddevice(sd)
 
-    sm = messaging.SubMaster(['selfdriveState', 'soundPressure'])
+    sm = messaging.SubMaster(['selfdriveState', 'soundPressure', 'controlsStateExt'])
 
     with self.get_stream(sd) as stream:
       rk = Ratekeeper(20)
@@ -183,6 +240,7 @@ class Soundd:
             self.current_volume = self.calculate_volume(float(self.spl_filter_weighted.x))
 
         self.get_audible_alert(sm)
+        self.update_alka_sound(sm)
 
         # Ramp up immediate warning sound over 4s
         if self.current_alert == AudibleAlert.warningImmediate:

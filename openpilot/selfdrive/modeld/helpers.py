@@ -11,6 +11,7 @@ from openpilot.common.hardware.usb import CHESTNUT_FW_VERSION, CHESTNUT_USB_IDS,
 
 MODELS_DIR = Path(__file__).resolve().parent / 'models'
 TG_INPUT_DEVICES_PATH = MODELS_DIR / 'tg_input_devices.json'
+CHESTNUT_CACHE_DIR = Path('/data/media/0/chestnut')  # dp - see modeld_pkl_load_path()
 
 
 def get_tg_input_devices(process_name: str, usbgpu: bool):
@@ -20,6 +21,23 @@ def get_tg_input_devices(process_name: str, usbgpu: bool):
 def modeld_pkl_path(usbgpu: bool):
   prefix = 'big_' if usbgpu else ''
   return MODELS_DIR / f'{prefix}driving_tinygrad.pkl'
+
+# dp - where to LOAD a pkl from, as opposed to where scons builds it.
+#
+# The big model is ~1.7 GB, so dragonpilot ships a metafile and fetches the chunks at
+# runtime (dragonpilot/selfdrive/chestnutd). They cannot be cached under BASEDIR:
+# updated.py finalises an update with `git clean -xdff`, which removes ignored files too,
+# so an in-tree cache would be wiped - and re-downloaded - on every update.
+#
+# An in-tree build still wins when one exists, so a dev box that genuinely compiles a big
+# model behaves exactly as before.
+def modeld_pkl_load_path(usbgpu: bool):
+  path = modeld_pkl_path(usbgpu)
+  if usbgpu and not Path(get_manifest_path(path)).is_file():
+    cached = CHESTNUT_CACHE_DIR / path.name
+    if Path(get_manifest_path(cached)).is_file():
+      return cached
+  return path
 
 def dump_oob(obj, f):
   with tempfile.TemporaryFile(dir=".") as tmp:
@@ -57,4 +75,4 @@ def usbgpu_present() -> bool:
   return False
 
 def usbgpu_compiled() -> bool:
-  return Path(get_manifest_path(modeld_pkl_path(usbgpu=True))).is_file()
+  return Path(get_manifest_path(modeld_pkl_load_path(usbgpu=True))).is_file()  # dp - in-tree or cache
