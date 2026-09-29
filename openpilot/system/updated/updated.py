@@ -82,7 +82,7 @@ def set_consistent_flag(consistent: bool) -> None:
 
 def parse_release_notes(basedir: str) -> bytes:
   try:
-    with open(os.path.join(basedir, "RELEASES.md"), "rb") as f:
+    with open(os.path.join(basedir, "CHANGELOGS.md"), "rb") as f:
       r = f.read().split(b'\n\n', 1)[0]  # Slice latest release notes
     try:
       return bytes(parse_markdown(r.decode("utf-8")), encoding="utf-8")
@@ -343,8 +343,6 @@ class Updater:
   def check_for_update(self) -> None:
     cloudlog.info("checking for updates")
 
-    excluded_branches = ('release2', 'release2-staging')
-
     try:
       run(["git", "ls-remote", "origin", "HEAD"], OVERLAY_MERGED)
       self._has_internet = True
@@ -355,11 +353,32 @@ class Updater:
     output = run(["git", "ls-remote", "--heads"], OVERLAY_MERGED)
 
     self.branches.clear()
+    # dp - selectable update channels, matched by exact name. 'alpha' is unproven
+    # feature work, 'pre-release' soaks before promotion, 'release' is stable.
+    # 'testing'/'pre-build' are the pre-rename names, kept so devices still on
+    # them can see an update and migrate; drop once none report those branches.
+    channels = ('alpha', 'pre-release', 'release', 'testing', 'pre-build')
     for line in output.split('\n'):
       ls_remotes_re = r'(?P<commit_sha>\b[0-9a-f]{5,40}\b)(\s+)(refs\/heads\/)(?P<branch_name>.*$)'
       x = re.fullmatch(ls_remotes_re, line.strip())
-      if x is not None and x.group('branch_name') not in excluded_branches:
-        self.branches[x.group('branch_name')] = x.group('commit_sha')
+      # if x is not None and x.group('branch_name') not in excluded_branches:
+      #   self.branches[x.group('branch_name')] = x.group('commit_sha')
+
+      # dp logic
+      if x is not None:
+        name = x.group('branch_name')
+
+        # A pinned release branch: the WHOLE name must be a version, optionally with a
+        # suffix (0.11.1, 0.11.1-pre-build). A prefix match accepted anything starting
+        # with digits, which since the '<version>/' build namespace means every source
+        # branch - 0.11.2/min-feat/lat/alka and 57 others would be offered as channels.
+        m = re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-[\w.-]+)?', name)
+
+        # Logic:
+        # 1. Allow a named channel (see `channels` above)
+        # 2. OR Allow if it parses as a version AND that version is >= 0.9.8
+        if name in channels or (m and tuple(map(int, m.groups())) >= (0, 9, 8)):
+          self.branches[name] = x.group('commit_sha')
 
     cur_branch = self.get_branch(OVERLAY_MERGED)
     cur_commit = self.get_commit_hash(OVERLAY_MERGED)

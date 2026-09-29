@@ -248,6 +248,21 @@ def prune_cache_dir(target=None, source=None, env=None):
     cache_size -= os.path.getsize(f)
     os.unlink(f)
 
+# dragonpilot settings + car-param generation — runs every scons invocation, idempotent.
+# Rewrites the DP_PARAMS region of opendbc/car/structs.py in place; no target is
+# declared, so scons treats it purely as a pre-build side effect.
+#
+# dp - skipped on --clean and --help. SCons reads every SConscript for those too, and
+# these run at read time, so a command that builds nothing would still rewrite the
+# generated files and print four blocks of output.
+if not (GetOption('clean') or GetOption('help')):
+  if env.Execute('./generate_settings.py') != 0:
+    Exit('generate_settings.py failed')
+
+  if env.Execute('./generate_dp_params.py') != 0:
+    Exit('generate_dp_params.py failed')
+
+
 # ********** start building stuff **********
 
 # Build common module
@@ -294,11 +309,19 @@ SConscript([
 
 # Build desktop-only tools
 if GetOption('extras') and arch != "comma_arm64":
-  SConscript([
+  extra_scripts = [
     'openpilot/tools/replay/SConscript',
-    'openpilot/tools/cabana/SConscript',
     'openpilot/tools/jotpluggler/SConscript',
-  ])
+  ]
+  # dp - cabana needs SCons's 'qt3' tool, which SCons >= 4.6 no longer ships. Listing it
+  # unconditionally aborts the whole extras build, taking replay and jotpluggler with it.
+  try:
+    import SCons.Tool
+    SCons.Tool.Tool('qt3')
+    extra_scripts.insert(1, 'openpilot/tools/cabana/SConscript')
+  except Exception:
+    print("dp: skipping cabana, SCons has no 'qt3' tool")
+  SConscript(extra_scripts)
 
 
 env.CompilationDatabase('compile_commands.json')

@@ -3,7 +3,20 @@ import json
 import os
 import time
 from SCons.Script import Action, Value
-from openpilot.common.file_chunker import chunk_file, get_chunk_targets, get_existing_chunks
+from openpilot.common.file_chunker import chunk_file, get_chunk_targets, get_existing_chunks, get_manifest_path
+
+
+def dp_prebuilt(pkl_path):
+  """dp - True when a model is shipped already compiled.
+
+  A release branch carries the pkl chunks and deletes *.onnx* (build_release.sh), and
+  never runs scons because of the `prebuilt` marker. A SOURCE branch that ships the same
+  compiled chunks still has to READ this SConscript, and three sites below dereference
+  the onnx at read time - so the build dies before it starts. When the onnx is gone but
+  the chunks are there, the model is already the product: declare nothing. An undeclared
+  target also cannot be rebuilt, which is what stops scons overwriting committed chunks
+  on a fresh clone (no .sconsign.dblite -> everything looks out of date)."""
+  return os.path.isfile(get_manifest_path(pkl_path)) or os.path.isfile(pkl_path)
 from openpilot.common.transformations.camera import _ar_ox_fisheye, _os_fisheye
 from openpilot.common.transformations.model import MEDMODEL_INPUT_SIZE, DM_INPUT_SIZE
 from openpilot.selfdrive.modeld.constants import ModelConstants
@@ -77,7 +90,13 @@ for usbgpu in [False, True] if USBGPU else [False]:
   target_pkl_path = File(modeld_pkl_path(usbgpu)).abspath
   # BIG_INTO_SMALL=1 builds the default target from the big model, e.g. to test it without a USB GPU
   file_prefix, cmd_flags = ('big_', usbgpu_tg_flags) if usbgpu else ('big_' if os.getenv('BIG_INTO_SMALL') else '', tg_flags)
-  driving_onnx_deps = get_existing_chunks(File(f"models/{file_prefix}driving_supercombo.onnx").abspath)
+  try:
+    driving_onnx_deps = get_existing_chunks(File(f"models/{file_prefix}driving_supercombo.onnx").abspath)
+  except FileNotFoundError:
+    if dp_prebuilt(target_pkl_path):
+      print(f"dp: using prebuilt {os.path.basename(target_pkl_path)}, no onnx to build from")
+      continue
+    raise
   camera_res_args = ' '.join(f'{cw}x{ch}' for cw, ch in CAMERA_CONFIGS)
   # CPU 7 is isolated with isolcpus on AGNOS, so explicitly pin the compiler to it.
   taskset = 'taskset -c 7 ' if arch == 'comma_arm64' else ''
@@ -116,7 +135,10 @@ for usbgpu in [False, True] if USBGPU else [False]:
 fn = File(f"models/dmonitoring_model").abspath
 script_files = [File(Dir("#openpilot/selfdrive/modeld").File("get_model_metadata.py").abspath)]
 cmd = f'{tg_flags} {mac_brew_string} python3 {Dir("#openpilot/selfdrive/modeld").abspath}/get_model_metadata.py {fn}.onnx'
-lenv.Command(fn + "_metadata.pkl", [fn + ".onnx"] + tinygrad_files + script_files + [tg_devices_node], cmd)
+if os.path.isfile(fn + ".onnx"):
+  lenv.Command(fn + "_metadata.pkl", [fn + ".onnx"] + tinygrad_files + script_files + [tg_devices_node], cmd)
+elif not os.path.isfile(fn + "_metadata.pkl"):  # dp - see dp_prebuilt()
+  raise FileNotFoundError(f"{fn}.onnx missing and no prebuilt {fn}_metadata.pkl")
 
 dm_w, dm_h = DM_INPUT_SIZE
 compile_dm_warp_script = [File(f"{modeld_dir}/compile_dm_warp.py")]
@@ -132,6 +154,11 @@ def tg_compile(flags, model_name):
   fn = File(f"models/{model_name}").abspath
   pkl = fn + "_tinygrad.pkl"
   onnx_path = fn + ".onnx"
+  if not os.path.isfile(onnx_path):  # dp - see dp_prebuilt()
+    if dp_prebuilt(pkl):
+      print(f"dp: using prebuilt {model_name}_tinygrad.pkl, no onnx to build from")
+      return None
+    raise FileNotFoundError(onnx_path)
   chunk_targets = get_chunk_targets(pkl, estimate_pickle_max_size(os.path.getsize(onnx_path)))
   def do_chunk(target, source, env):
     chunk_file(pkl, chunk_targets)
