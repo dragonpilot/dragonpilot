@@ -27,8 +27,6 @@ class PowerMonitoring:
     self.car_voltage_mV = 12e3                  # Low-passed version of peripheralState voltage
     self.car_voltage_instant_mV = 12e3          # Last value of peripheralState voltage
     self.integration_lock = threading.Lock()
-    self.dp_dev_auto_shutdown_in = int(self.params.get("dp_dev_auto_shutdown_in") or -5) * 60
-    self.dp_dev_auto_shutdown = self.dp_dev_auto_shutdown_in >= 0
 
     car_battery_capacity_uWh = self.params.get("CarBatteryCapacity") or 0
 
@@ -112,13 +110,16 @@ class PowerMonitoring:
     now = time.monotonic()
     should_shutdown = False
     offroad_time = (now - offroad_timestamp)
-    if started_seen and self.dp_dev_auto_shutdown and offroad_time > self.dp_dev_auto_shutdown_in:
-      return True
     low_voltage_shutdown = (self.car_voltage_mV < (VBATT_PAUSE_CHARGING * 1e3) and
                             offroad_time > VOLTAGE_SHUTDOWN_MIN_OFFROAD_TIME_S)
     should_shutdown |= offroad_time > MAX_TIME_OFFROAD_S
     should_shutdown |= low_voltage_shutdown
     should_shutdown |= (self.car_battery_capacity_uWh <= 0)
+    # dp - auto-shutdown: one more reason to shut down, under every guard below. Read each call so a
+    # change applies without a reboot; only a missing param means off, since `or -5` turned 0 into off.
+    dp_auto_shutdown_in = self.params.get("dp_dev_auto_shutdown_in")
+    dp_auto_shutdown_in = -5 if dp_auto_shutdown_in is None else int(dp_auto_shutdown_in)
+    should_shutdown |= started_seen and 0 <= dp_auto_shutdown_in and offroad_time > dp_auto_shutdown_in * 60
     should_shutdown &= not ignition
     should_shutdown &= (not self.params.get_bool("DisablePowerDown"))
     should_shutdown &= in_car
