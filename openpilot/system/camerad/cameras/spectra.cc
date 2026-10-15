@@ -18,6 +18,7 @@
 #include "system/camerad/cameras/nv12_info.h"
 #include "system/camerad/cameras/spectra.h"
 #include "system/camerad/cameras/bps_blobs.h"
+#include "dragonpilot/system/camerad/dp_mici_cam_emu.h"  // dp - mici-cam-emu
 
 
 // ************** low level camera helpers ****************
@@ -282,6 +283,7 @@ void SpectraCamera::camera_open(VisionIpcServer *v) {
 
   buf.out_img_width = sensor->frame_width / sensor->out_scale;
   buf.out_img_height = (sensor->hdr_offset > 0 ? (sensor->frame_height - sensor->hdr_offset) / 2 : sensor->frame_height) / sensor->out_scale;
+  dp_mici_cam_emu(cc.output_type, sensor->out_scale, buf.out_img_width, buf.out_img_height);  // dp - mici-cam-emu, see dp_mici_cam_emu.h
 
   // size is driven by all the HW that handles frames,
   // the video encoder has certain alignment requirements in this case

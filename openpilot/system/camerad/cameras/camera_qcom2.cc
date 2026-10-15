@@ -64,6 +64,8 @@ void CameraState::init(VisionIpcServer *v) {
   if (!camera.enabled) return;
 
   fl_pix = camera.cc.focal_len / camera.sensor->pixel_size_mm / camera.sensor->out_scale;
+  // dp - mici-cam-emu: the output may be any size, not frame/out_scale; identity when it is not
+  fl_pix *= (float)camera.buf.out_img_width * camera.sensor->out_scale / camera.sensor->frame_width;
   set_exposure_rect();
 
   dc_gain_weight = camera.sensor->dc_gain_min_weight;

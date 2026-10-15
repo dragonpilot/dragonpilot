@@ -98,6 +98,7 @@ for usbgpu in [False, True] if USBGPU else [False]:
       continue
     raise
   camera_res_args = ' '.join(f'{cw}x{ch}' for cw, ch in CAMERA_CONFIGS)
+  camera_res_args += ' 1446x906'  # dp - mici-cam-emu: comma 3/3X frames at 3/4, see dp_mici_cam_emu.h
   # CPU 7 is isolated with isolcpus on AGNOS, so explicitly pin the compiler to it.
   taskset = 'taskset -c 7 ' if arch == 'comma_arm64' else ''
   cmd = (f'{cmd_flags} {mac_brew_string} {taskset}python3 {modeld_dir}/compile_modeld.py '

@@ -95,6 +95,11 @@ void encoder_thread(EncoderdState *s, const LogCameraInfo &cam_info) {
       // Only one thumbnail can be generated per camera stream
       if (auto thumbnail_name = cam_info.encoder_infos[0].thumbnail_name) {
         jpeg_encoder = std::make_unique<JpegEncoder>(thumbnail_name, buf_info.width / 4, buf_info.height / 4);
+        // dp - mici-cam-emu: 1446x906 is not a multiple of 4, which JpegEncoder asserts on;
+        // a third gives 482x302, the same thumbnail a full 1928x1208 frame produces
+        if (buf_info.height % 4 != 0 && buf_info.height % 3 == 0 && buf_info.width % 3 == 0) {
+          jpeg_encoder = std::make_unique<JpegEncoder>(thumbnail_name, buf_info.width / 3, buf_info.height / 3);
+        }
       }
     }
 
