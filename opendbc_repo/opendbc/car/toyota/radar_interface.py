@@ -38,8 +38,15 @@ class RadarInterface(RadarInterfaceBase):
     self.rcp = None if CP.radarUnavailable else _create_radar_can_parser(CP)
     self.trigger_msg = self.RADAR_B_MSGS[-1]
     self.updated_messages = set()
+    # dp - ars510: radar-ACC cars are radarless upstream (rcp is None); their ARS510's ACC target has a parser of its own
+    self.ars510 = None
+    if CP.flags & ToyotaFlags.RADAR_ACC:
+      from opendbc.car.toyota.ars510 import Ars510
+      self.ars510 = Ars510()
 
   def update(self, can_strings):
+    if self.ars510 is not None:  # dp - ars510
+      return self.ars510.update(can_strings)
     if self.rcp is None:
       return super().update(None)
 
