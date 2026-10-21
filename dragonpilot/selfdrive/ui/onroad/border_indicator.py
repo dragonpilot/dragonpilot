@@ -48,6 +48,8 @@ INDICATOR_COLOR_BLINKER = rl.Color(0, 255, 0, 255)
 # engaged green, which the corners are drawn on top of.
 EGPU_BORDER_ROUNDNESS = 0.12         # augmented_road_view._draw_border's, so the arcs sit on its corners
 EGPU_ARC_SEGMENTS = 16
+EGPU_TAIL = 90                       # px of straight border each arc continues into
+EGPU_STRIP_GAP = UI_BORDER_SIZE // 2  # kept clear before the blinker strips begin
 EGPU_COLOR_OK = rl.Color(255, 255, 255, 255)
 EGPU_COLOR_FAULT = rl.Color(0xFF, 0x8C, 0x00, 255)
 EGPU_ALPHA_NOT_COMPILED = 0.25
@@ -189,31 +191,75 @@ class DpBorderIndicator:
       rl.draw_rectangle(int(rect.x + rect.width - UI_BORDER_SIZE), y, UI_BORDER_SIZE, height, self._color_right)
 
   def _draw_egpu_corners(self, rect: rl.Rectangle):
-    # One arc on each rounded corner of the border. A single shape per corner, so a
-    # translucent colour is drawn once - two overlapping strips doubled it into a square.
-    for center, start, r in corner_arcs(rect):
-      rl.draw_ring(center, r, r + UI_BORDER_SIZE, start, start + 90, EGPU_ARC_SEGMENTS, self._egpu_color)
+    # One curve per corner: an arc on the border's rounded corner running on into the
+    # straight border. Every piece abuts the next, so a translucent colour is drawn once -
+    # two overlapping strips doubled it into a square.
+    corners = corner_paths(rect)
+    for c in corners:
+      for end in c.ends:
+        c.draw_half(end, 1.0, self._egpu_color)
     if self._egpu_progress is not None and self._egpu_progress > 0:
-      # bright arc growing from the middle of each corner out to both ends
-      half = 45 * self._egpu_progress
-      for center, start, r in corner_arcs(rect):
-        rl.draw_ring(center, r, r + UI_BORDER_SIZE, start + 45 - half, start + 45 + half,
-                     EGPU_ARC_SEGMENTS, EGPU_COLOR_OK)
+      for c in corners:  # bright, from the middle of each corner out along both halves
+        for end in c.ends:
+          c.draw_half(end, self._egpu_progress, EGPU_COLOR_OK)
 
 
-def corner_arcs(rect: rl.Rectangle):
-  """(center, start angle, inner radius) for each corner of the upstream border.
+class CornerPath:
+  """One corner's curve: a quarter ring, then a straight tail off each end.
+
+  Halves are measured from the middle of the arc, along the middle of the band, so a
+  fraction of a half covers the arc first and the tail after it.
+  """
+  def __init__(self, center: rl.Vector2, start: float, r: float, hdir: int, vdir: int,
+               h_edge: float, v_edge: float, h_tail: float, v_tail: float):
+    self.center, self.start, self.r = center, start, r
+    self.hdir, self.vdir = hdir, vdir            # +1: tails run right / down from the arc
+    self.h_edge, self.v_edge = h_edge, v_edge    # band origin: top-or-bottom y, left-or-right x
+    self.tails = {self._h_end(): h_tail, self._v_end(): v_tail}
+    self.ends = (start, start + 90)
+
+  def _h_end(self):  # the arc end that meets the top or bottom edge
+    return self.start if self.start % 180 == 90 else self.start + 90
+
+  def _v_end(self):
+    return self.start + 90 if self.start % 180 == 90 else self.start
+
+  def half_length(self, end: float) -> float:
+    return math.radians(45) * (self.r + UI_BORDER_SIZE / 2) + self.tails[end]
+
+  def draw_half(self, end: float, frac: float, color: rl.Color):
+    b, mid = UI_BORDER_SIZE, self.start + 45
+    arc_len = math.radians(45) * (self.r + b / 2)
+    covered = frac * self.half_length(end)
+    deg = 45 * min(1.0, covered / arc_len)
+    a0, a1 = (mid, mid + deg) if end > mid else (mid - deg, mid)
+    rl.draw_ring(self.center, self.r, self.r + b, a0, a1, EGPU_ARC_SEGMENTS, color)
+    n = int(min(self.tails[end], covered - arc_len))
+    if n <= 0:
+      return
+    cx, cy = int(self.center.x), int(self.center.y)
+    if end == self._h_end():
+      rl.draw_rectangle(cx if self.hdir > 0 else cx - n, int(self.h_edge), n, b, color)
+    else:
+      rl.draw_rectangle(int(self.v_edge), cy if self.vdir > 0 else cy - n, b, n, color)
+
+
+def corner_paths(rect: rl.Rectangle) -> list[CornerPath]:
+  """The four corner curves of the upstream border.
 
   The border is draw_rectangle_rounded_lines_ex on `rect` inset by UI_BORDER_SIZE, which
   draws its band outward from that inset rect, with radius = roundness * short side / 2.
-  Angles are raylib's: degrees, clockwise from +x, as y points down.
+  Angles are raylib's: degrees, clockwise from +x, as y points down. Tails along the side
+  edges stop short of the blinker strips, which start 4 * UI_BORDER_SIZE from each end.
   """
   b = UI_BORDER_SIZE
   x, y, w, h = rect.x + b, rect.y + b, rect.width - 2 * b, rect.height - 2 * b
   r = EGPU_BORDER_ROUNDNESS * min(w, h) / 2
+  v_tail = max(0.0, min(EGPU_TAIL, rect.y + 4 * b - EGPU_STRIP_GAP - (y + r)))
+  top, bottom, left, right = y - b, y + h, x - b, x + w
   return [
-    (rl.Vector2(x + r, y + r), 180, r),           # top-left
-    (rl.Vector2(x + w - r, y + r), 270, r),       # top-right
-    (rl.Vector2(x + w - r, y + h - r), 0, r),     # bottom-right
-    (rl.Vector2(x + r, y + h - r), 90, r),        # bottom-left
+    CornerPath(rl.Vector2(x + r, y + r), 180, r, +1, +1, top, left, EGPU_TAIL, v_tail),
+    CornerPath(rl.Vector2(x + w - r, y + r), 270, r, -1, +1, top, right, EGPU_TAIL, v_tail),
+    CornerPath(rl.Vector2(x + w - r, y + h - r), 0, r, -1, -1, bottom, right, EGPU_TAIL, v_tail),
+    CornerPath(rl.Vector2(x + r, y + h - r), 90, r, +1, -1, bottom, left, EGPU_TAIL, v_tail),
   ]
