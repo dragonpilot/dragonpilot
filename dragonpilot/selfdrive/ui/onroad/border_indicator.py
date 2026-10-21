@@ -48,7 +48,7 @@ INDICATOR_COLOR_BLINKER = rl.Color(0, 255, 0, 255)
 # engaged green, which the corners are drawn on top of.
 EGPU_BORDER_ROUNDNESS = 0.12         # augmented_road_view._draw_border's, so the arcs sit on its corners
 EGPU_ARC_SEGMENTS = 16
-EGPU_TAIL = 90                       # px of straight border each arc continues into
+EGPU_TAIL = 180                      # px of straight border each arc continues into
 EGPU_STRIP_GAP = UI_BORDER_SIZE // 2  # kept clear before the blinker strips begin
 EGPU_COLOR_OK = rl.Color(255, 255, 255, 255)
 EGPU_COLOR_FAULT = rl.Color(0xFF, 0x8C, 0x00, 255)
