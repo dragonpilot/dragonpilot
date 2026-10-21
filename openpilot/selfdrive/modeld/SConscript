@@ -96,6 +96,9 @@ for usbgpu in [False, True] if USBGPU else [False]:
     if dp_prebuilt(target_pkl_path):
       print(f"dp: using prebuilt {os.path.basename(target_pkl_path)}, no onnx to build from")
       continue
+    if usbgpu:  # dp - chestnut: the big model is never compiled on device; chestnutd fetches it (helpers.modeld_pkl_load_path)
+      print("dp: no big model onnx, the eGPU model comes from chestnutd")
+      continue
     raise
   camera_res_args = ' '.join(f'{cw}x{ch}' for cw, ch in CAMERA_CONFIGS)
   camera_res_args += ' 1446x906'  # dp - mici-cam-emu: comma 3/3X frames at 3/4, see dp_mici_cam_emu.h
