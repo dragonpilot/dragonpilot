@@ -287,12 +287,19 @@ class TestDrawing(unittest.TestCase):
       for q in calls[i + 1:]:
         self.assertFalse(self._overlap(p, q), (p, q))
 
-  def test_tails_start_where_the_arc_ends(self):
+  def test_tails_leave_no_gap_at_the_arc(self):
+    # the join must reach the arc's fractional end, in both directions: rounding it the
+    # same way for both left a 1 px unlit column on the right-hand and bottom corners
     for path in corner_paths(rl.Rectangle(0, 0, W, H)):
-      for c in self._capture(lambda: path.draw_half(path._h_end(), 1.0, EGPU_COLOR_OK)):
-        if c[0] == 'rect':
-          edge_x = c[1] if path.hdir > 0 else c[1] + c[3]
-          self.assertAlmostEqual(edge_x, int(path.center.x), delta=1)
+      for end in path.ends:
+        for c in self._capture(lambda: path.draw_half(end, 1.0, EGPU_COLOR_OK)):
+          if c[0] != 'rect':
+            continue
+          _, x, y, w, h, _ = c
+          lo, hi, at = (x, x + w, path.center.x) if h == UI_BORDER_SIZE else (y, y + h, path.center.y)
+          self.assertLessEqual(lo, at + 1e-6)
+          self.assertGreaterEqual(hi, at - 1e-6)
+          self.assertTrue(lo <= at <= hi, f"tail {lo}..{hi} does not reach the arc end at {at}")
 
   def test_nothing_reaches_the_side_strips(self):
     strip_top, strip_bottom = 4 * UI_BORDER_SIZE, H - 4 * UI_BORDER_SIZE

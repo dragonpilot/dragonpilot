@@ -237,11 +237,13 @@ class CornerPath:
     n = int(min(self.tails[end], covered - arc_len))
     if n <= 0:
       return
-    cx, cy = int(self.center.x), int(self.center.y)
+    # the arc ends on a fractional pixel: round the tail's join toward the arc, or a
+    # tail running left or up leaves a 1 px column unlit between the two
+    cx, cy = self.center.x, self.center.y
     if end == self._h_end():
-      rl.draw_rectangle(cx if self.hdir > 0 else cx - n, int(self.h_edge), n, b, color)
+      rl.draw_rectangle(math.floor(cx) if self.hdir > 0 else math.ceil(cx) - n, int(self.h_edge), n, b, color)
     else:
-      rl.draw_rectangle(int(self.v_edge), cy if self.vdir > 0 else cy - n, b, n, color)
+      rl.draw_rectangle(int(self.v_edge), math.floor(cy) if self.vdir > 0 else math.ceil(cy) - n, b, n, color)
 
 
 def corner_paths(rect: rl.Rectangle) -> list[CornerPath]:
