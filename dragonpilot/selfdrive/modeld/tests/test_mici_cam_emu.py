@@ -4,7 +4,7 @@ import numpy as np
 
 from openpilot.common.transformations.camera import DEVICE_CAMERAS
 from openpilot.common.transformations.model import get_warp_matrix
-from dragonpilot.selfdrive.modeld.mici_cam_emu import scale_device_camera
+from dragonpilot.selfdrive.modeld.mici_cam_emu import scale_device_camera, borrow_warp
 
 TIZI = DEVICE_CAMERAS[("tizi", "ox03c10")]
 MICI = DEVICE_CAMERAS[("mici", "os04c10")]
@@ -38,6 +38,35 @@ class TestCamScale(unittest.TestCase):
         p = np.array([*px, 1.0])
         a, b = m_native @ p, m_scaled @ p
         np.testing.assert_allclose(a[:2] / a[2], b[:2] / b[2] / 0.75, rtol=1e-6)
+
+
+class TestBorrowWarp(unittest.TestCase):
+  def loader(self, warps):
+    calls = []
+    def load():
+      calls.append(1)
+      return warps
+    return load, calls
+
+  def test_big_model_borrows_the_small_warp_for_three_quarter_frames(self):
+    load, calls = self.loader({(1446, 906): "small-1446", (1928, 1208): "small-1928"})
+    jits = borrow_warp({(1928, 1208): "big-1928"}, 1446, 906, True, load)
+    self.assertEqual(jits[(1446, 906)], "small-1446")
+    self.assertEqual(jits[(1928, 1208)], "big-1928", "its own warps are kept")
+    self.assertEqual(len(calls), 1)
+
+  def test_off_path_never_loads(self):
+    # a size the big pkl has (emu off), and the small model itself: upstream behaviour
+    load, calls = self.loader({})
+    big = {(1928, 1208): "big-1928"}
+    self.assertIs(borrow_warp(big, 1928, 1208, True, load), big)
+    self.assertEqual(borrow_warp({(1446, 906): "small-1446"}, 1446, 906, False, load), {(1446, 906): "small-1446"})
+    self.assertEqual(calls, [])
+
+  def test_a_size_neither_pkl_has_still_fails_loudly(self):
+    load, _ = self.loader({(1928, 1208): "small-1928"})
+    with self.assertRaises(KeyError):
+      borrow_warp({}, 1446, 906, True, load)
 
 
 if __name__ == "__main__":

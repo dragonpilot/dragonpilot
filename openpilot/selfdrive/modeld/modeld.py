@@ -21,7 +21,7 @@ from openpilot.common.params import Params
 from openpilot.common.filter_simple import FirstOrderFilter
 from openpilot.common.realtime import config_realtime_process, DT_MDL
 from openpilot.common.transformations.camera import DEVICE_CAMERAS
-from dragonpilot.selfdrive.modeld.mici_cam_emu import scale_device_camera  # dp - mici-cam-emu
+from dragonpilot.selfdrive.modeld.mici_cam_emu import scale_device_camera, borrow_warp  # dp - mici-cam-emu
 from openpilot.system.camerad.cameras.nv12_info import get_nv12_info
 from openpilot.common.transformations.model import get_warp_matrix
 from openpilot.selfdrive.controls.lib.desire_helper import DesireHelper
@@ -160,6 +160,7 @@ class ModelState:
     self.parser = Parser()
     self.frame_buf_params = {k: get_nv12_info(cam_w, cam_h) for k in ('img', 'big_img')}
     self.run_policy = jits['run_policy']
+    jits = borrow_warp(jits, cam_w, cam_h, usbgpu)  # dp - mici-cam-emu
     self.warp = jits[(cam_w,cam_h)]
 
   def slice_outputs(self, model_outputs: np.ndarray, output_slices: dict[str, slice]) -> dict[str, np.ndarray]:
@@ -218,8 +219,6 @@ def main(demo=False):
   cloudlog.warning("modeld init")
 
   USBGPU = usbgpu_present() and usbgpu_compiled()
-  # dp - mici-cam-emu: the prebuilt big model carries no 1446x906 warp; stay on the small model
-  USBGPU = USBGPU and not Params().get_bool("dp_dev_mici_cam_emu")
   if USBGPU:
     os.environ['HCQDEV_WAIT_TIMEOUT_MS'] = '3000'
   params = Params()
