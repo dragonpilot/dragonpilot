@@ -29,6 +29,9 @@ Two independent indicators share the border:
 import math
 import pyray as rl
 
+import openpilot.cereal.messaging as messaging
+from openpilot.cereal.services import SERVICE_LIST
+
 from openpilot.selfdrive.ui import UI_BORDER_SIZE
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.system.ui.lib.application import gui_app
@@ -49,6 +52,10 @@ EGPU_COLOR_FAULT = rl.Color(0xFF, 0x8C, 0x00, 255)
 EGPU_ALPHA_NOT_COMPILED = 0.25
 EGPU_ALPHA_FALLBACK = 0.65
 EGPU_PULSE_RATE = 6.0                # rad/s, matches the mici HUD
+EGPU_BLINK_HZ = 1.0                  # downloaded, used from the next drive
+
+# chestnutStateExt belongs to the chestnut feature; without it the corners never show a download
+CHESTNUT_EXT = 'chestnutStateExt' if 'chestnutStateExt' in SERVICE_LIST else None
 
 TRANSPARENT = rl.Color(0, 0, 0, 0)
 
@@ -90,6 +97,10 @@ class DpBorderIndicator:
     self._egpu_show = False
     self._egpu_color = TRANSPARENT
     self._egpu_small_model_engaged = False
+    self._egpu_progress: float | None = None  # bright share of each arm while downloading
+    self._drive_frame = -1
+    self._compiled_at_drive_start = True
+    self._download_sm = messaging.SubMaster([CHESTNUT_EXT]) if CHESTNUT_EXT else None
 
   def render(self, rect: rl.Rectangle):
     """Called once per frame, after the upstream border is drawn."""
@@ -116,6 +127,11 @@ class DpBorderIndicator:
     elif ui_state.status == UIStatus.DISENGAGED:
       self._egpu_small_model_engaged = False
 
+    if self._drive_frame != ui_state.started_frame:
+      self._drive_frame = ui_state.started_frame
+      self._compiled_at_drive_start = ui_state.usbgpu_compiled
+    progress = self._download_progress()
+
     status = egpu_status(
       usbgpu=ui_state.usbgpu,
       usbgpu_compiled=ui_state.usbgpu_compiled,
@@ -125,15 +141,21 @@ class DpBorderIndicator:
       model_started=sm.recv_frame['modelV2'] > ui_state.started_frame,
       model_alive=sm.alive['modelV2'],
       small_model_engaged=self._egpu_small_model_engaged,
+      downloading=progress is not None,
+      downloaded_this_drive=ui_state.usbgpu_compiled and not self._compiled_at_drive_start,
     )
+    self._egpu_progress = progress if status == EgpuStatus.DOWNLOADING else None
 
     if status == EgpuStatus.ABSENT:
       self._egpu_show = False
       return
 
     base, alpha = EGPU_COLOR_OK, 1.0
-    if status == EgpuStatus.NOT_COMPILED:
+    if status in (EgpuStatus.NOT_COMPILED, EgpuStatus.DOWNLOADING):
       alpha = EGPU_ALPHA_NOT_COMPILED
+    elif status == EgpuStatus.DOWNLOADED:
+      on = (rl.get_time() * EGPU_BLINK_HZ) % 1.0 < 0.5
+      alpha = 1.0 if on else EGPU_ALPHA_NOT_COMPILED
     elif status == EgpuStatus.LOADING:
       pulse = 0.5 - 0.5 * math.cos(rl.get_time() * EGPU_PULSE_RATE)
       alpha = 0.35 + 0.65 * pulse
@@ -144,6 +166,16 @@ class DpBorderIndicator:
 
     self._egpu_show = True
     self._egpu_color = rl.Color(base.r, base.g, base.b, int(255 * alpha))
+
+  def _download_progress(self) -> float | None:
+    """0..1 while chestnutd is downloading, None otherwise."""
+    if self._download_sm is None:
+      return None
+    self._download_sm.update(0)
+    ext = self._download_sm[CHESTNUT_EXT]
+    if str(ext.state) != 'downloading' or not ext.bytesTotal:
+      return None
+    return min(1.0, ext.bytesDone / ext.bytesTotal)
 
   # ---------- drawing ----------
 
@@ -169,3 +201,19 @@ class DpBorderIndicator:
         vy = y1 - arm if bottom else y0
         rl.draw_rectangle(hx, hy, arm, b, color)      # horizontal arm
         rl.draw_rectangle(vx, vy, b, arm, color)      # vertical arm
+    if self._egpu_progress is not None:
+      self._draw_egpu_progress(rect)
+
+  def _draw_egpu_progress(self, rect: rl.Rectangle):
+    # bright segment on each dim arm, growing away from the corner as the download goes
+    n, b = int(EGPU_CORNER_ARM * self._egpu_progress), UI_BORDER_SIZE
+    if n <= 0:
+      return
+    x0, y0 = int(rect.x), int(rect.y)
+    x1, y1 = int(rect.x + rect.width), int(rect.y + rect.height)
+    for right in (False, True):
+      for bottom in (False, True):
+        hy = y1 - b if bottom else y0
+        vx = x1 - b if right else x0
+        rl.draw_rectangle(x1 - n if right else x0, hy, n, b, EGPU_COLOR_OK)
+        rl.draw_rectangle(vx, y1 - n if bottom else y0, b, n, EGPU_COLOR_OK)

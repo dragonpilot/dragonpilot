@@ -138,6 +138,70 @@ class TestEgpuColorMapping(unittest.TestCase):
     self.assertTrue(o._egpu_show)
     self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
 
+  def test_downloaded_blinks_between_bright_and_dim(self):
+    o = DpBorderIndicator()
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=False, active=False)):
+      o._update_egpu(fake_sm())                 # drive starts without the model
+    seen = set()
+    for t in (0.1, 0.6):
+      with mock.patch.object(bo.rl, 'get_time', return_value=t), \
+           mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=True, active=False)):
+        o._update_egpu(fake_sm())               # it arrives mid-drive
+      self.assertEqual(o._egpu_color.r, EGPU_COLOR_OK.r, "downloaded is white, not the fault orange")
+      seen.add(o._egpu_color.a)
+    self.assertEqual(seen, {255, int(255 * EGPU_ALPHA_NOT_COMPILED)})
+
+  def test_a_model_present_at_drive_start_still_fails_orange(self):
+    o = self._update(fake_ui_state(compiled=True, active=False))
+    self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
+
+  def test_next_drive_resets_the_downloaded_latch(self):
+    o = DpBorderIndicator()
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=False, active=False)):
+      o._update_egpu(fake_sm())
+    with mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=True, active=False, started_frame=500)):
+      o._update_egpu(fake_sm())                 # new drive, model there but failed to load
+    self.assertEqual(rgba(o._egpu_color), rgba(EGPU_COLOR_FAULT))
+
+  def test_downloading_sets_progress_on_dim_corners(self):
+    o = DpBorderIndicator()
+    with mock.patch.object(o, '_download_progress', return_value=0.4), \
+         mock.patch.object(bo, 'ui_state', fake_ui_state(compiled=False, active=False)):
+      o._update_egpu(fake_sm())
+    self.assertEqual(o._egpu_progress, 0.4)
+    self.assertEqual(o._egpu_color.a, int(255 * EGPU_ALPHA_NOT_COMPILED))
+
+  def test_progress_ignored_once_the_model_is_there(self):
+    o = DpBorderIndicator()
+    with mock.patch.object(o, '_download_progress', return_value=0.4), \
+         mock.patch.object(bo, 'ui_state', fake_ui_state()):
+      o._update_egpu(fake_sm())
+    self.assertIsNone(o._egpu_progress)
+
+
+class TestDownloadProgress(unittest.TestCase):
+  def _progress(self, state, done, total):
+    o = DpBorderIndicator()
+    ext = SimpleNamespace(state=state, bytesDone=done, bytesTotal=total)
+    o._download_sm = mock.MagicMock()
+    o._download_sm.__getitem__.return_value = ext
+    return o._download_progress()
+
+  def test_fraction_while_downloading(self):
+    self.assertAlmostEqual(self._progress('downloading', 25, 100), 0.25)
+
+  def test_none_outside_downloading(self):
+    for state in ('idle', 'checking', 'ready', 'blocked', 'failed'):
+      self.assertIsNone(self._progress(state, 25, 100), state)
+
+  def test_none_without_a_total(self):
+    self.assertIsNone(self._progress('downloading', 0, 0))
+
+  def test_none_without_the_chestnut_service(self):
+    o = DpBorderIndicator()
+    o._download_sm = None
+    self.assertIsNone(o._download_progress())
+
 
 # --------------------------------------------------------------------------
 # small-model latch
@@ -206,6 +270,25 @@ class TestDrawing(unittest.TestCase):
     for x, y, w, h, _ in calls:
       self.assertTrue(y + h <= strip_top or y >= strip_bottom,
                       f"arm y{y}..{y + h} intrudes into the strip band {strip_top}..{strip_bottom}")
+
+  def test_progress_draws_a_bright_segment_from_each_corner(self):
+    o = DpBorderIndicator()
+    o._egpu_color = EGPU_COLOR_OK
+    o._egpu_progress = 0.5
+    calls = self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))
+    self.assertEqual(len(calls), 16, "8 dim arms + 8 bright segments")
+    n = int(EGPU_CORNER_ARM * 0.5)
+    seg = calls[8:]
+    self.assertTrue(all(max(w, h) == n for _, _, w, h, _ in seg))
+    # each segment starts at its corner: the outer screen edge
+    self.assertEqual({(x, y) for x, y, w, h, _ in seg if h == UI_BORDER_SIZE},
+                     {(0, 0), (W - n, 0), (0, H - UI_BORDER_SIZE), (W - n, H - UI_BORDER_SIZE)})
+
+  def test_zero_progress_draws_no_segment(self):
+    o = DpBorderIndicator()
+    o._egpu_color = EGPU_COLOR_OK
+    o._egpu_progress = 0.0
+    self.assertEqual(len(self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))), 8)
 
   def test_render_draws_corners_after_strips(self):
     o = DpBorderIndicator()

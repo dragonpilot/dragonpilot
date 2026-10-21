@@ -58,6 +58,26 @@ class TestEgpuStatus(unittest.TestCase):
     self.assertEqual(status(usbgpu_compiled=False, usbgpu_active=False),
                      EgpuStatus.NOT_COMPILED)
 
+  # --- download -----------------------------------------------------------
+  def test_downloading_replaces_not_compiled(self):
+    self.assertEqual(status(usbgpu_compiled=False, downloading=True), EgpuStatus.DOWNLOADING)
+
+  def test_download_off_path_is_unchanged(self):
+    # chestnut absent from the build: no download signals, the old states exactly
+    self.assertEqual(status(usbgpu_compiled=False), EgpuStatus.NOT_COMPILED)
+    self.assertEqual(status(usbgpu_active=False), EgpuStatus.FAILED)
+
+  def test_downloading_needs_the_chestnut(self):
+    self.assertEqual(status(usbgpu=False, usbgpu_compiled=False, downloading=True), EgpuStatus.ABSENT)
+
+  def test_model_arriving_mid_drive_is_downloaded_not_failed(self):
+    # compiled now, but modeld started without it: UsbGpuActive is False
+    self.assertEqual(status(usbgpu_active=False, downloaded_this_drive=True), EgpuStatus.DOWNLOADED)
+    self.assertEqual(status(usbgpu_active=None, downloaded_this_drive=True), EgpuStatus.DOWNLOADED)
+
+  def test_downloaded_gives_way_once_the_model_runs(self):
+    self.assertEqual(status(downloaded_this_drive=True), EgpuStatus.RUNNING)
+
 
 if __name__ == "__main__":
   unittest.main()
