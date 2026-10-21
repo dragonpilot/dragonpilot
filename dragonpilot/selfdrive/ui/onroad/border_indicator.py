@@ -46,7 +46,8 @@ INDICATOR_COLOR_BLINKER = rl.Color(0, 255, 0, 255)
 # eGPU corners. White = healthy, orange = problem; alpha and pulse carry the
 # sub-states. Deliberately far from the ALKA border blue (0x22a0dc) and the
 # engaged green, which the corners are drawn on top of.
-EGPU_CORNER_ARM = 90                 # px along each edge
+EGPU_BORDER_ROUNDNESS = 0.12         # augmented_road_view._draw_border's, so the arcs sit on its corners
+EGPU_ARC_SEGMENTS = 16
 EGPU_COLOR_OK = rl.Color(255, 255, 255, 255)
 EGPU_COLOR_FAULT = rl.Color(0xFF, 0x8C, 0x00, 255)
 EGPU_ALPHA_NOT_COMPILED = 0.25
@@ -188,32 +189,31 @@ class DpBorderIndicator:
       rl.draw_rectangle(int(rect.x + rect.width - UI_BORDER_SIZE), y, UI_BORDER_SIZE, height, self._color_right)
 
   def _draw_egpu_corners(self, rect: rl.Rectangle):
-    # An L at each corner, arms growing inward so they stay on screen.
-    arm, b = EGPU_CORNER_ARM, UI_BORDER_SIZE
-    color = self._egpu_color
-    x0, y0 = int(rect.x), int(rect.y)
-    x1, y1 = int(rect.x + rect.width), int(rect.y + rect.height)
-    for right in (False, True):
-      for bottom in (False, True):
-        hx = x1 - arm if right else x0
-        vx = x1 - b if right else x0
-        hy = y1 - b if bottom else y0
-        vy = y1 - arm if bottom else y0
-        rl.draw_rectangle(hx, hy, arm, b, color)      # horizontal arm
-        rl.draw_rectangle(vx, vy, b, arm, color)      # vertical arm
-    if self._egpu_progress is not None:
-      self._draw_egpu_progress(rect)
+    # One arc on each rounded corner of the border. A single shape per corner, so a
+    # translucent colour is drawn once - two overlapping strips doubled it into a square.
+    for center, start, r in corner_arcs(rect):
+      rl.draw_ring(center, r, r + UI_BORDER_SIZE, start, start + 90, EGPU_ARC_SEGMENTS, self._egpu_color)
+    if self._egpu_progress is not None and self._egpu_progress > 0:
+      # bright arc growing from the middle of each corner out to both ends
+      half = 45 * self._egpu_progress
+      for center, start, r in corner_arcs(rect):
+        rl.draw_ring(center, r, r + UI_BORDER_SIZE, start + 45 - half, start + 45 + half,
+                     EGPU_ARC_SEGMENTS, EGPU_COLOR_OK)
 
-  def _draw_egpu_progress(self, rect: rl.Rectangle):
-    # bright segment on each dim arm, growing away from the corner as the download goes
-    n, b = int(EGPU_CORNER_ARM * self._egpu_progress), UI_BORDER_SIZE
-    if n <= 0:
-      return
-    x0, y0 = int(rect.x), int(rect.y)
-    x1, y1 = int(rect.x + rect.width), int(rect.y + rect.height)
-    for right in (False, True):
-      for bottom in (False, True):
-        hy = y1 - b if bottom else y0
-        vx = x1 - b if right else x0
-        rl.draw_rectangle(x1 - n if right else x0, hy, n, b, EGPU_COLOR_OK)
-        rl.draw_rectangle(vx, y1 - n if bottom else y0, b, n, EGPU_COLOR_OK)
+
+def corner_arcs(rect: rl.Rectangle):
+  """(center, start angle, inner radius) for each corner of the upstream border.
+
+  The border is draw_rectangle_rounded_lines_ex on `rect` inset by UI_BORDER_SIZE, which
+  draws its band outward from that inset rect, with radius = roundness * short side / 2.
+  Angles are raylib's: degrees, clockwise from +x, as y points down.
+  """
+  b = UI_BORDER_SIZE
+  x, y, w, h = rect.x + b, rect.y + b, rect.width - 2 * b, rect.height - 2 * b
+  r = EGPU_BORDER_ROUNDNESS * min(w, h) / 2
+  return [
+    (rl.Vector2(x + r, y + r), 180, r),           # top-left
+    (rl.Vector2(x + w - r, y + r), 270, r),       # top-right
+    (rl.Vector2(x + w - r, y + h - r), 0, r),     # bottom-right
+    (rl.Vector2(x + r, y + h - r), 90, r),        # bottom-left
+  ]

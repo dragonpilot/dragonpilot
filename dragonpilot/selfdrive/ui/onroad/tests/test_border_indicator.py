@@ -1,3 +1,4 @@
+import math
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -11,7 +12,7 @@ from dragonpilot.selfdrive.ui.onroad.border_indicator import (
   DpBorderIndicator, indicator_side_state,
   INDICATOR_BLINK_RATE_FAST, INDICATOR_BLINK_RATE_STD,
   INDICATOR_COLOR_BSM, INDICATOR_COLOR_BLINKER, TRANSPARENT,
-  EGPU_CORNER_ARM, EGPU_COLOR_OK, EGPU_COLOR_FAULT,
+  EGPU_COLOR_OK, EGPU_COLOR_FAULT, corner_arcs,
   EGPU_ALPHA_NOT_COMPILED, EGPU_ALPHA_FALLBACK,
 )
 
@@ -232,63 +233,73 @@ class TestSmallModelLatch(unittest.TestCase):
 # --------------------------------------------------------------------------
 class TestDrawing(unittest.TestCase):
   def _capture(self, fn):
+    """Rectangles (side strips) and rings (eGPU arcs), in draw order."""
     calls = []
-    with mock.patch.object(bo.rl, 'draw_rectangle', side_effect=lambda x, y, w, h, c: calls.append((x, y, w, h, c))):
+    with mock.patch.object(bo.rl, 'draw_rectangle', side_effect=lambda x, y, w, h, c: calls.append(('rect', x, y, w, h, c))), \
+         mock.patch.object(bo.rl, 'draw_ring', side_effect=lambda ctr, ri, ro, a0, a1, n, c: calls.append(('ring', ctr, ri, ro, a0, a1, c))):
       fn()
     return calls
 
-  def test_corners_draw_eight_arms_all_on_screen(self):
+  def _corners(self, progress=None):
     o = DpBorderIndicator()
     o._egpu_color = EGPU_COLOR_OK
-    calls = self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))
-    self.assertEqual(len(calls), 8, "4 corners x 2 arms")
-    for x, y, w, h, _ in calls:
-      self.assertGreaterEqual(x, 0)
-      self.assertGreaterEqual(y, 0)
-      self.assertLessEqual(x + w, W, f"arm at {x} overflows right edge")
-      self.assertLessEqual(y + h, H, f"arm at {y} overflows bottom edge")
+    o._egpu_progress = progress
+    return self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))
 
-  def test_each_corner_gets_one_horizontal_and_one_vertical_arm(self):
-    o = DpBorderIndicator()
-    o._egpu_color = EGPU_COLOR_OK
-    calls = self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))
-    horiz = [c for c in calls if c[2] == EGPU_CORNER_ARM and c[3] == UI_BORDER_SIZE]
-    vert = [c for c in calls if c[2] == UI_BORDER_SIZE and c[3] == EGPU_CORNER_ARM]
-    self.assertEqual(len(horiz), 4)
-    self.assertEqual(len(vert), 4)
-    # one arm pair anchored at each of the four corners
-    self.assertEqual({(c[0], c[1]) for c in horiz},
-                     {(0, 0), (W - EGPU_CORNER_ARM, 0), (0, H - UI_BORDER_SIZE),
-                      (W - EGPU_CORNER_ARM, H - UI_BORDER_SIZE)})
+  def _extent(self, ring):
+    """Bounding box of a quarter ring: (xmin, ymin, xmax, ymax)."""
+    _, ctr, _, ro, a0, a1, _ = ring
+    xs = [ctr.x] + [ctr.x + ro * math.cos(math.radians(a)) for a in (a0, (a0 + a1) / 2, a1)]
+    ys = [ctr.y] + [ctr.y + ro * math.sin(math.radians(a)) for a in (a0, (a0 + a1) / 2, a1)]
+    return min(xs), min(ys), max(xs), max(ys)
 
-  def test_corners_do_not_overlap_side_strips(self):
-    strip_top = 4 * UI_BORDER_SIZE
-    strip_bottom = H - 4 * UI_BORDER_SIZE
-    o = DpBorderIndicator()
-    o._egpu_color = EGPU_COLOR_OK
-    calls = self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))
-    for x, y, w, h, _ in calls:
-      self.assertTrue(y + h <= strip_top or y >= strip_bottom,
-                      f"arm y{y}..{y + h} intrudes into the strip band {strip_top}..{strip_bottom}")
+  def test_one_arc_per_corner(self):
+    calls = self._corners()
+    self.assertEqual([c[0] for c in calls], ['ring'] * 4)
+    self.assertEqual({c[4] for c in calls}, {0, 90, 180, 270}, "each quadrant once")
+    self.assertTrue(all(c[5] - c[4] == 90 for c in calls))
 
-  def test_progress_draws_a_bright_segment_from_each_corner(self):
-    o = DpBorderIndicator()
-    o._egpu_color = EGPU_COLOR_OK
-    o._egpu_progress = 0.5
-    calls = self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))
-    self.assertEqual(len(calls), 16, "8 dim arms + 8 bright segments")
-    n = int(EGPU_CORNER_ARM * 0.5)
-    seg = calls[8:]
-    self.assertTrue(all(max(w, h) == n for _, _, w, h, _ in seg))
-    # each segment starts at its corner: the outer screen edge
-    self.assertEqual({(x, y) for x, y, w, h, _ in seg if h == UI_BORDER_SIZE},
-                     {(0, 0), (W - n, 0), (0, H - UI_BORDER_SIZE), (W - n, H - UI_BORDER_SIZE)})
+  def test_arcs_sit_on_the_border_band(self):
+    # inner radius is the border's corner radius; the band is UI_BORDER_SIZE thick
+    for _, ctr, ri, ro, *_ in self._corners():
+      self.assertAlmostEqual(ro - ri, UI_BORDER_SIZE)
+      self.assertAlmostEqual(ri, 0.12 * (H - 2 * UI_BORDER_SIZE) / 2)
 
-  def test_zero_progress_draws_no_segment(self):
-    o = DpBorderIndicator()
-    o._egpu_color = EGPU_COLOR_OK
-    o._egpu_progress = 0.0
-    self.assertEqual(len(self._capture(lambda: o._draw_egpu_corners(rl.Rectangle(0, 0, W, H)))), 8)
+  def test_arcs_stay_on_screen_and_reach_its_edges(self):
+    for ring in self._corners():
+      x0, y0, x1, y1 = self._extent(ring)
+      self.assertGreaterEqual(x0, -0.01)
+      self.assertGreaterEqual(y0, -0.01)
+      self.assertLessEqual(x1, W + 0.01)
+      self.assertLessEqual(y1, H + 0.01)
+      self.assertTrue(min(x0, W - x1) < 0.01 and min(y0, H - y1) < 0.01, "outer edge touches the screen edge")
+
+  def test_arcs_do_not_overlap_side_strips(self):
+    strip_top, strip_bottom = 4 * UI_BORDER_SIZE, H - 4 * UI_BORDER_SIZE
+    for ring in self._corners():
+      _, y0, _, y1 = self._extent(ring)
+      self.assertTrue(y1 <= strip_top or y0 >= strip_bottom, f"arc y{y0}..{y1} intrudes into the strip band")
+
+  def test_corner_arcs_match_the_drawn_ones(self):
+    arcs = corner_arcs(rl.Rectangle(0, 0, W, H))
+    self.assertEqual([(a[1], a[2]) for a in arcs], [(c[4], c[2]) for c in self._corners()])
+
+  def test_progress_grows_from_the_middle_of_each_corner(self):
+    calls = self._corners(progress=0.5)
+    self.assertEqual(len(calls), 8, "4 dim arcs + 4 bright")
+    for dim, bright in zip(calls[:4], calls[4:], strict=True):
+      self.assertEqual(rgba(bright[6]), rgba(EGPU_COLOR_OK))
+      mid = dim[4] + 45
+      self.assertAlmostEqual((bright[4] + bright[5]) / 2, mid)
+      self.assertAlmostEqual(bright[5] - bright[4], 45)
+
+  def test_full_progress_covers_the_whole_arc(self):
+    calls = self._corners(progress=1.0)
+    for dim, bright in zip(calls[:4], calls[4:], strict=True):
+      self.assertEqual((bright[4], bright[5]), (dim[4], dim[5]))
+
+  def test_zero_progress_draws_no_bright_arc(self):
+    self.assertEqual(len(self._corners(progress=0.0)), 4)
 
   def test_render_draws_corners_after_strips(self):
     o = DpBorderIndicator()
@@ -296,9 +307,7 @@ class TestDrawing(unittest.TestCase):
     sm = fake_sm(left_bsm=True)  # force a left strip
     with mock.patch.object(bo, 'ui_state', SimpleNamespace(sm=sm, **vars(ui))):
       calls = self._capture(lambda: o.render(rl.Rectangle(0, 0, W, H)))
-    self.assertEqual(len(calls), 1 + 8, "one strip + eight corner arms")
-    strip_h = H - 8 * UI_BORDER_SIZE
-    self.assertEqual(calls[0][3], strip_h, "the strip must be drawn first")
+    self.assertEqual([c[0] for c in calls], ['rect'] + ['ring'] * 4, "the strip must be drawn first")
 
   def test_render_skips_corners_when_absent(self):
     o = DpBorderIndicator()
@@ -306,8 +315,7 @@ class TestDrawing(unittest.TestCase):
     sm = fake_sm(left_bsm=True)
     with mock.patch.object(bo, 'ui_state', SimpleNamespace(sm=sm, **vars(ui))):
       calls = self._capture(lambda: o.render(rl.Rectangle(0, 0, W, H)))
-    self.assertEqual(len(calls), 1, "strip only, no corners")
-
+    self.assertEqual([c[0] for c in calls], ['rect'], "strip only, no corners")
 
 if __name__ == "__main__":
   unittest.main()
