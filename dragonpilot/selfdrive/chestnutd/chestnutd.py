@@ -39,11 +39,14 @@ are easy to break later:
     `git clean -xdff`, which deletes ignored files too, so an in-tree cache would be wiped
     and re-downloaded on every update.
 
-Offroad only, and never over a metered connection. There is deliberately no offroad alert:
-the standard model keeps driving fine meanwhile, so a missing big model is not a fault.
+Never over a metered connection. A missing model downloads onroad too, at the lowest CPU
+priority; modeld only loads it when it next starts. Onroad, a cache modeld may already be
+reading is left alone (plan.may_reconcile). There is deliberately no offroad alert for a
+download: the standard model keeps driving fine meanwhile, so a missing model is not a fault.
 """
 import hashlib
 import json
+import os
 import shutil
 import time
 from pathlib import Path
@@ -118,6 +121,10 @@ def step(params: Params, report: Reporter) -> None:
     ready()
     return
 
+  if not plan.may_reconcile(params.get_bool("IsOnroad"), manifest.is_file()):
+    report("blocked", "model update waits until parked")
+    return
+
   cache.mkdir(parents=True, exist_ok=True)
   manifest.unlink(missing_ok=True)   # absent or complete, never half-loaded
   state.unlink(missing_ok=True)
@@ -156,6 +163,7 @@ def step(params: Params, report: Reporter) -> None:
 
 
 def main() -> None:
+  os.nice(19)  # runs onroad: hashing 1.7 GB must not compete with modeld
   params = Params()
   report = Reporter(params)
   while True:

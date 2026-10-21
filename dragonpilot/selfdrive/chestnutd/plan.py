@@ -88,6 +88,17 @@ def superseded(cache: Path, chunks: list[dict], keep: set[str]) -> list[Path]:
           and f.name.removesuffix(".part") not in wanted]
 
 
+def may_reconcile(onroad: bool, manifest_present: bool) -> bool:
+  """Whether this pass may touch the cache at all.
+
+  Reconciling starts by removing the manifest and superseded chunks. Onroad, a cache
+  that has a manifest may be the one modeld is reading right now, so an update to it
+  waits until parked. A cache with no manifest is invisible to modeld - that is the
+  missing-model case, and it downloads whenever.
+  """
+  return not (onroad and manifest_present)
+
+
 def short_by(cache: Path, need: list[dict], free: int) -> int:
   """Bytes we would be short after fetching `need`, keeping the deleter's floor.
 

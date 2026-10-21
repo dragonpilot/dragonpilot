@@ -110,7 +110,7 @@ _services: dict[str, tuple] = {
 
   "liveGPS": (True, 0.),
 
-  "chestnutStateExt": (False, 0.),  # never logged: chestnutd is offroad-only, loggerd is not
+  "chestnutStateExt": (False, 0.),  # not logged: download progress, published only on change
 
   # dp_service_6
 

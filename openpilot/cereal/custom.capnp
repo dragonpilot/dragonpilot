@@ -68,9 +68,9 @@ struct LiveGPS @0x80ae746ee2596b11 {
 }
 
 struct ChestnutStateExt @0xa5cd762cd951a455 {
-  # dp - chestnut big-model cache state, published by chestnutd while OFFROAD.
-  # Upstream's chestnutState carries eGPU runtime telemetry and is published by modeld
-  # onroad, so the two never appear together - this is a companion, not a supplement.
+  # dp - chestnut big-model cache state, published by chestnutd (onroad and offroad).
+  # Upstream's chestnutState carries eGPU runtime telemetry and is published by modeld;
+  # this is a companion about the cached model, not a supplement to it.
   state @0 :State;
   chunksDone @1 :UInt16;
   chunksTotal @2 :UInt16;

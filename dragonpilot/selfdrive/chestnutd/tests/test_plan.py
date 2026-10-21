@@ -112,6 +112,17 @@ class TestPlan(unittest.TestCase):
     self.write("bad", b"y" * 4)
     self.assertEqual(plan.incomplete(self.cache, [ok, bad]), ["bad"])
 
+  # --- may_reconcile -----------------------------------------------------
+  def test_missing_model_downloads_onroad_and_offroad(self):
+    self.assertTrue(plan.may_reconcile(onroad=True, manifest_present=False))
+    self.assertTrue(plan.may_reconcile(onroad=False, manifest_present=False))
+
+  def test_a_cache_modeld_may_be_reading_is_left_alone_onroad(self):
+    self.assertFalse(plan.may_reconcile(onroad=True, manifest_present=True))
+
+  def test_an_update_to_a_present_model_runs_once_parked(self):
+    self.assertTrue(plan.may_reconcile(onroad=False, manifest_present=True))
+
 
 if __name__ == "__main__":
   unittest.main()
